@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lunhaw-guesthouse-bot",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+
+  // The guest page (public/index.html and friends).
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+
+  // Chat storage: one SQLite-backed Durable Object (free on the Workers Free plan).
+  "durable_objects": { "bindings": [{ "name": "INN", "class_name": "Inn" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Inn"] }],
+
+  // Daily summary to the owner at 13:00 UTC = 9 pm Philippine time.
+  "triggers": { "crons": ["0 13 * * *"] },
+
+  // Lets src/index.js import the info sheet (src/knowledge.md) as text.
+  "rules": [{ "type": "Text", "globs": ["**/*.md"], "fallthrough": true }],
+
+  // Settings you can change without touching the code.
+  // Secrets (ANTHROPIC_API_KEY, TELEGRAM_BOT_TOKEN, ADMIN_KEY) are added in the Cloudflare dashboard, never here.
+  "vars": {
+    "MODEL": "claude-haiku-5-5",
+    "DAILY_AI_LIMIT": "400",
+    "IP_HOURLY_LIMIT": "30",
+    "CHAT_MESSAGE_LIMIT": "40",
+    "OWNER_AI_LIMIT": "100"
+  },
+
+  // Keeps recent logs in the dashboard (Workers & Pages > this Worker > Logs).
+  "observability": { "enabled": true }
+}

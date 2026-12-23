@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lunhaw Garden Guesthouse · AI guest assistant demo</title>
+<meta name="description" content="Demo of an AI guest assistant for a made-up guesthouse on Panglao Island, Bohol. Ask in any language.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1F5E4B">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231F5E4B'/%3E%3Cpath d='M9 22c0-8 6-13 14-13-1 8-6 14-14 13zm0 0 7-7' stroke='%23F4E9D2' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@600;700&display=swap">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">
+    <svg class="leaf" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9"/><path d="M9 22c0-8 6-13 14-13-1 8-6 14-14 13zm0 0 7-7"/></svg>
+    <span class="brand-name">Lunhaw Garden</span>
+    <span class="brand-place">Panglao · Bohol</span>
+  </a>
+  <span class="pill" title="Lunhaw Garden is a made-up guesthouse used to demo an AI guest assistant">Sample business · AI demo</span>
+</header>
+
+<main class="wrap">
+  <section class="intro intro-top">
+    <p class="eyebrow">Guesthouse in Tawala, Panglao Island</p>
+    <h1>A quiet garden, five minutes from Alona Beach.</h1>
+    <p class="lede">Twelve rooms around a tropical garden, with a small pool, a café and a shady roof deck. Ask our assistant anything, in any language.</p>
+  </section>
+
+  <section class="chat" aria-label="Chat with the guest assistant">
+    <div class="chat-head">
+      <div class="chat-title">
+        <span class="avatar" aria-hidden="true">L</span>
+        <div><b>Guest assistant</b><span class="status"><i></i>Replies in your language</span></div>
+      </div>
+      <button class="new-chat" type="button">New chat</button>
+    </div>
+    <div class="log" role="log" aria-live="polite" aria-relevant="additions"></div>
+    <div class="chips" aria-label="Example questions">
+      <button type="button">How much is a double room?</button>
+      <button type="button">Do you have airport pickup?</button>
+      <button type="button">I'd like to book 3 nights in January</button>
+      <button type="button" lang="ko">체크인은 몇 시인가요?</button>
+      <button type="button" lang="zh">有机场接送吗？</button>
+      <button type="button" lang="ja">アイランドホッピングはいくらですか？</button>
+      <button type="button">Can I talk to a person?</button>
+    </div>
+    <form class="composer">
+      <textarea rows="1" maxlength="600" placeholder="Ask about rooms, prices, pickup…" aria-label="Your message" enterkeyhint="send"></textarea>
+      <button type="submit" aria-label="Send">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+    </form>
+  </section>
+
+  <section class="intro intro-bottom">
+    <ul class="facts">
+      <li><b>From ₱1,800</b><span>a night, taxes included</span></li>
+      <li><b>15–20 min</b><span>from Bohol-Panglao airport, pickup from ₱500</span></li>
+      <li><b>7 am – 10 pm</b><span>reception, night guard after</span></li>
+    </ul>
+
+    <div class="how">
+      <h2>How this demo works</h2>
+      <ol>
+        <li><b>You ask</b> about rooms, prices, airport pickup, island hopping, or make a booking, in any language.</li>
+        <li><b>The assistant answers</b> only from the guesthouse's information sheet, so it never makes up prices or rules.</li>
+        <li><b>The owner gets a Telegram alert</b> for bookings and anything the assistant can't answer. They reply in English, you read it in your language, and a summary arrives every evening at 9 pm.</li>
+      </ol>
+      <p class="note">Lunhaw Garden is a made-up guesthouse. Nothing here books a real room or takes a payment. Chats are saved so the demo owner can read them, so please don't share personal details.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  AI guest assistant demo built by Rattanak. Lunhaw Garden Guesthouse is fictional.
+</footer>
+<script src="/app.js" defer></script>
+</body>
+</html>
