@@ -80,8 +80,7 @@ export async function guestTurn(env, { history, knowledge, now }) {
   }).format(new Date(now));
   const data = await callClaude(env, {
     model: env.MODEL || "claude-haiku-5-5",
-    max_tokens: 900,
-    temperature: 0.3,
+    max_tokens: 1200,
     system: [
       { type: "text", text: GUEST_RULES },
       // Everything up to here stays the same between calls, so the API can cache it (cheaper and faster).
@@ -115,8 +114,7 @@ export async function translateForGuest(env, text, language) {
   if (!language || /^english$/i.test(language)) return text;
   const data = await callClaude(env, {
     model: env.MODEL || "claude-haiku-5-5",
-    max_tokens: 700,
-    temperature: 0.2,
+    max_tokens: 2000, // Haiku 5.5 may think first, and thinking counts toward max_tokens
     system: TRANSLATE_RULES(language),
     messages: [{ role: "user", content: text }],
   });
@@ -127,8 +125,7 @@ export async function translateForGuest(env, text, language) {
 export async function answerOwner(env, question, records) {
   const data = await callClaude(env, {
     model: env.MODEL || "claude-haiku-5-5",
-    max_tokens: 800,
-    temperature: 0.2,
+    max_tokens: 2500, // room for thinking plus the answer
     system: OWNER_RULES + "\n\nCHAT RECORDS (newest first)\n\n" + (records || "(no chats yet)"),
     messages: [{ role: "user", content: question }],
   });

@@ -18,6 +18,10 @@ function textAnswer(text) {
 }
 
 export function mockClaude(body) {
+  // Like the real API for current models: sampling settings are rejected.
+  if ("temperature" in body || "top_p" in body || "top_k" in body) {
+    throw new Error('Claude API 400: {"type":"error","error":{"type":"invalid_request_error","message":"`temperature` is deprecated for this model."}}');
+  }
   const system = Array.isArray(body.system) ? body.system.map((b) => b.text).join("\n") : String(body.system || "");
   const text = lastUserText(body);
   const lastLine = text.split("\n").pop();
