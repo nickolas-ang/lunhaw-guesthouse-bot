@@ -63,3 +63,20 @@ export function safeEqual(a, b) {
   for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
   return diff === 0;
 }
+
+// Pasted secrets often carry a stray space, line break or quote marks. Remove them.
+export function cleanSecret(value) {
+  return String(value ?? "").trim().replace(/^["'`\u201C\u2018]+|["'`\u201D\u2019]+$/g, "").trim();
+}
+
+// Describes a Claude API key without revealing it (shown to the owner only, after the admin password).
+export function describeApiKey(raw) {
+  const key = cleanSecret(raw);
+  const problems = [];
+  if (!key.startsWith("sk-ant-")) problems.push("doesn't start with sk-ant-");
+  if (/\s/.test(key)) problems.push("has a space or line break inside");
+  if (/[^A-Za-z0-9_-]/.test(key)) problems.push("has an unusual character (often a dash changed into a long dash — by a notes app)");
+  if (key.length < 90) problems.push("looks too short (part of the key may be missing)");
+  const tail = key.length > 8 ? key.slice(-4) : "";
+  return { length: key.length, tail, problems };
+}

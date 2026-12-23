@@ -5,7 +5,7 @@ import { Inn } from "./inn.js";
 import { guestTurn, callClaude } from "./claude.js";
 import { tg } from "./telegram.js";
 import { sendAlert, handleTelegramUpdate, sendSummary } from "./owner.js";
-import { getInn, json, escapeHtml, sha256Hex, safeEqual } from "./util.js";
+import { getInn, json, escapeHtml, sha256Hex, safeEqual, cleanSecret, describeApiKey } from "./util.js";
 
 export { Inn };
 
@@ -29,7 +29,7 @@ function limits(env) {
 }
 
 async function webhookSecret(env) {
-  return (await sha256Hex("telegram-webhook:" + env.ADMIN_KEY)).slice(0, 48);
+  return (await sha256Hex("telegram-webhook:" + cleanSecret(env.ADMIN_KEY))).slice(0, 48);
 }
 
 // ---------- guest chat API ----------
@@ -79,7 +79,7 @@ async function handleUpdates(url, env) {
 // ---------- Telegram webhook ----------
 
 async function handleTelegram(request, env, ctx) {
-  if (!env.ADMIN_KEY) return new Response("not configured", { status: 503 });
+  if (!cleanSecret(env.ADMIN_KEY)) return new Response("not configured", { status: 503 });
   const given = request.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
   if (!safeEqual(given, await webhookSecret(env))) return new Response("forbidden", { status: 403 });
   const update = await request.json().catch(() => null);
@@ -115,7 +115,7 @@ const SECRET_NAMES = ["ANTHROPIC_API_KEY", "TELEGRAM_BOT_TOKEN", "ADMIN_KEY"];
 // Shows only whether each secret exists, never its value.
 function secretList(env) {
   return `<div class="card"><b>Secrets this site can see</b><ol>${SECRET_NAMES.map((n) =>
-    `<li>${env[n] ? '<span class="ok">✓ set</span>' : '<span class="bad">✗ missing</span>'} <code>${n}</code></li>`).join("")}</ol>
+    `<li>${cleanSecret(env[n]) ? '<span class="ok">✓ set</span>' : '<span class="bad">✗ missing</span>'} <code>${n}</code></li>`).join("")}</ol>
 <small>Names must match exactly. Add missing ones in Cloudflare: your Worker → Settings → Variables and Secrets (type: Secret), then Deploy.</small></div>`;
 }
 
@@ -128,11 +128,11 @@ ${secretList(env)}
 
 async function handleSetup(request, env, origin) {
   if (request.method !== "POST") return page("Setup", setupForm(env));
-  if (!env.ADMIN_KEY) {
+  if (!cleanSecret(env.ADMIN_KEY)) {
     return page("Setup", `<h1>Almost there</h1><p>This site can't see an <code>ADMIN_KEY</code> secret yet.</p>${secretList(env)}`, 503);
   }
   const form = await request.formData().catch(() => null);
-  if (!safeEqual(String(form?.get("key") || "").trim(), env.ADMIN_KEY.trim())) {
+  if (!safeEqual(cleanSecret(form?.get("key")), cleanSecret(env.ADMIN_KEY))) {
     return page("Setup", setupForm(env) + `<p class="bad">That password doesn't match ADMIN_KEY. Try again.</p>`, 403);
   }
 
@@ -148,7 +148,11 @@ async function handleSetup(request, env, origin) {
       });
       checks.push(`<span class="ok">✓</span> Claude API key works (model <code>${escapeHtml(env.MODEL || "claude-haiku-5-5")}</code>).`);
     } catch (err) {
-      checks.push(`<span class="bad">✗</span> Claude API: ${escapeHtml(String(err.message).slice(0, 220))}`);
+      const k = describeApiKey(env.ANTHROPIC_API_KEY);
+      const look = k.problems.length
+        ? `<br><small>Your saved key ${escapeHtml(k.problems.join("; "))}. Copy it again with the Console's Copy button and paste it straight into Cloudflare.</small>`
+        : `<br><small>Your saved key looks complete (${k.length} characters, ends with …${escapeHtml(k.tail)}). In the Claude Console key list, check a key ending in ${escapeHtml(k.tail)} exists and is active.</small>`;
+      checks.push(`<span class="bad">✗</span> Claude API: ${escapeHtml(String(err.message).slice(0, 220))}${look}`);
     }
   }
   // 2. Telegram bot + webhook

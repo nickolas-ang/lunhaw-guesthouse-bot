@@ -1,6 +1,7 @@
 // Calls to the Claude API (Messages API). In local tests, MOCK=1 swaps in canned answers.
 import { GUEST_RULES, RESPOND_TOOL, TRANSLATE_RULES, OWNER_RULES } from "./prompts.js";
 import { mockClaude } from "./mock.js";
+import { cleanSecret } from "./util.js";
 
 const API_URL = "https://api.anthropic.com/v1/messages";
 const TIMEOUT_MS = 25000;
@@ -9,7 +10,8 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function callClaude(env, body) {
   if (env.MOCK === "1") return mockClaude(body);
-  if (!env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is not set");
+  const apiKey = cleanSecret(env.ANTHROPIC_API_KEY);
+  if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set");
   let lastError;
   for (let attempt = 0; attempt < 2; attempt++) {
     const controller = new AbortController();
@@ -18,7 +20,7 @@ export async function callClaude(env, body) {
       const res = await fetch(API_URL, {
         method: "POST",
         headers: {
-          "x-api-key": env.ANTHROPIC_API_KEY,
+          "x-api-key": apiKey,
           "anthropic-version": "2023-06-01",
           "content-type": "application/json",
         },

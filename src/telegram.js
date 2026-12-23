@@ -1,5 +1,5 @@
 // Telegram Bot API helpers. In local tests (MOCK=1) messages are saved instead of sent.
-import { getInn } from "./util.js";
+import { getInn, cleanSecret } from "./util.js";
 
 export async function tg(env, method, payload) {
   if (env.MOCK === "1") {
@@ -8,9 +8,10 @@ export async function tg(env, method, payload) {
     if (method === "getMe") return { ok: true, result: { username: "lunhaw_owner_demo_bot" } };
     return { ok: true, result: { message_id: messageId } };
   }
-  if (!env.TELEGRAM_BOT_TOKEN) return { ok: false, description: "TELEGRAM_BOT_TOKEN is not set" };
+  const token = cleanSecret(env.TELEGRAM_BOT_TOKEN);
+  if (!token) return { ok: false, description: "TELEGRAM_BOT_TOKEN is not set" };
   try {
-    const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, {
+    const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(payload),
