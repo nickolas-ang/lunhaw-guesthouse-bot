@@ -4,6 +4,10 @@
   "main": "src/index.js",
   "compatibility_date": "2026-11-01",
 
+  // Keep the public address (<name>.<subdomain>.workers.dev) switched on; no separate preview addresses.
+  "workers_dev": true,
+  "preview_urls": false,
+
   // The guest page (public/index.html and friends).
   "assets": { "directory": "./public", "binding": "ASSETS" },
 
