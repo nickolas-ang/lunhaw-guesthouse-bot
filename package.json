@@ -1,6 +1,6 @@
 {
   "name": "lunhaw-guesthouse-bot",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "AI guest assistant demo for Lunhaw Garden Guesthouse (a made-up guesthouse), with an owner side on Telegram.",
