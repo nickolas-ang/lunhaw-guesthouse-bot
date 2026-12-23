@@ -110,18 +110,30 @@ small{color:#56645E}
   return new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }
 
-const SETUP_FORM = `<h1>Lunhaw Garden assistant · setup</h1>
+const SECRET_NAMES = ["ANTHROPIC_API_KEY", "TELEGRAM_BOT_TOKEN", "ADMIN_KEY"];
+
+// Shows only whether each secret exists, never its value.
+function secretList(env) {
+  return `<div class="card"><b>Secrets this site can see</b><ol>${SECRET_NAMES.map((n) =>
+    `<li>${env[n] ? '<span class="ok">✓ set</span>' : '<span class="bad">✗ missing</span>'} <code>${n}</code></li>`).join("")}</ol>
+<small>Names must match exactly. Add missing ones in Cloudflare: your Worker → Settings → Variables and Secrets (type: Secret), then Deploy.</small></div>`;
+}
+
+const setupForm = (env) => `<h1>Lunhaw Garden assistant · setup</h1>
 <p class="sub">For the owner only. This checks your keys, connects Telegram and links your Telegram account.</p>
+${secretList(env)}
 <form method="post" class="card"><label for="k"><b>Admin password</b> (the ADMIN_KEY secret you saved in Cloudflare)</label>
 <input id="k" name="key" type="password" autocomplete="current-password" required>
 <button type="submit">Run setup</button></form>`;
 
 async function handleSetup(request, env, origin) {
-  if (request.method !== "POST") return page("Setup", SETUP_FORM);
-  if (!env.ADMIN_KEY) return page("Setup", `<h1>Almost there</h1><p>Add the <code>ADMIN_KEY</code> secret in Cloudflare first, then reload this page.</p>`, 503);
+  if (request.method !== "POST") return page("Setup", setupForm(env));
+  if (!env.ADMIN_KEY) {
+    return page("Setup", `<h1>Almost there</h1><p>This site can't see an <code>ADMIN_KEY</code> secret yet.</p>${secretList(env)}`, 503);
+  }
   const form = await request.formData().catch(() => null);
-  if (!safeEqual(form?.get("key") || "", env.ADMIN_KEY)) {
-    return page("Setup", SETUP_FORM + `<p class="bad">That password doesn't match ADMIN_KEY. Try again.</p>`, 403);
+  if (!safeEqual(String(form?.get("key") || "").trim(), env.ADMIN_KEY.trim())) {
+    return page("Setup", setupForm(env) + `<p class="bad">That password doesn't match ADMIN_KEY. Try again.</p>`, 403);
   }
 
   const checks = [];
