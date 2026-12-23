@@ -44,7 +44,7 @@ Every push to the repo deploys automatically.
   - `IP_HOURLY_LIMIT`: messages per visitor per hour (30)
   - `CHAT_MESSAGE_LIMIT`: messages per chat (40)
   - `OWNER_AI_LIMIT`: owner questions and translations per day (100)
-- **Model:** `MODEL` in `wrangler.jsonc` (default `claude-haiku-5-5`).
+- **Model:** `MODEL` in `wrangler.jsonc` (default `claude-haiku-5-5`). Current Claude models reject `temperature`, `top_p` and `top_k`, so the code doesn't send them; tone comes from the prompt in `src/prompts.js`.
 - **Summary time:** `triggers.crons` in `wrangler.jsonc`. The time is in UTC: `0 13 * * *` is 9 pm in the Philippines.
 
 ## Costs and safety
