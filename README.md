@@ -25,8 +25,8 @@ It runs on **Cloudflare Workers (free plan)**, uses **Claude Haiku** through the
 | `src/email/routes.js` | Sign-up, confirm, unsubscribe, "keep me posted", tracked links, Resend webhook. |
 | `src/email/dashboard.js` | The owner's email dashboard at `/admin`. |
 | `public/` | The guest pages: chat (`/`), guide sign-up (`/guide`) and the guide itself (`/bohol-3-days`). |
-| `test/smoke.mjs` | End-to-end test with fake AI, fake Telegram and fake Resend (89 checks). |
-| `test/schedule.test.mjs` | Checks the email timing, templates and webhook signatures (51 checks). |
+| `test/smoke.mjs` | End-to-end test with fake AI, fake Telegram and fake Resend (90 checks). |
+| `test/schedule.test.mjs` | Checks the email timing, templates and webhook signatures (59 checks). |
 | `test/render-emails.mjs` | Saves every email as HTML in `shots/emails/` to look at in a browser. |
 
 ## Put it online (one time)
@@ -103,7 +103,7 @@ Visitors can pick **demo speed**, which sends all 6 within 10 minutes, so a clie
 ```bash
 npm install
 # .dev.vars (not committed): MOCK=1, ADMIN_KEY=test-admin-key-123, TELEGRAM_BOT_TOKEN=dummy, ANTHROPIC_API_KEY=dummy,
-#   IP_HOURLY_LIMIT=1000, CHAT_MESSAGE_LIMIT=12, RESEND_API_KEY=dummy, DEMO_STEP_SECONDS=0,1,2,3,4,5,
+#   IP_HOURLY_LIMIT=1000, CHAT_MESSAGE_LIMIT=12, RESEND_API_KEY=re_Test1234_abcdefghijklmnopqrstuvwx, DEMO_STEP_SECONDS=0,1,2,3,4,5,
 #   RESEND_WEBHOOK_SECRET=whsec_dGVzdC13ZWJob29rLXNlY3JldC0xMjM0NTY3OA==, EMAIL_DAILY_LIMIT=500, SIGNUP_HOURLY_LIMIT=100
 npx wrangler dev --test-scheduled
 node test/smoke.mjs

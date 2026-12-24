@@ -52,6 +52,7 @@ check(res.status === 403, "setup rejects a wrong admin password");
 res = await fetch(BASE + "/setup", { method: "POST", body: new URLSearchParams({ key: ADMIN_KEY }) });
 const setupHtml = await res.text();
 check(setupHtml.includes("Claude API key works") && setupHtml.includes("is connected to this site"), "setup checks Claude and Telegram");
+check(setupHtml.includes("Resend key works"), "setup checks the Resend key");
 const token = (setupHtml.match(/\?start=([A-Za-z0-9]+)/) || [])[1];
 check(Boolean(token), "setup shows a one-time Telegram link");
 const hook = (await outbox()).find((e) => e.method === "setWebhook");

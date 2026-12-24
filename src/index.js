@@ -9,7 +9,7 @@ import { sendAlert, handleTelegramUpdate, sendSummary } from "./owner.js";
 import { getInn, json, escapeHtml, sha256Hex, safeEqual, cleanSecret, describeApiKey } from "./util.js";
 import { page } from "./pages.js";
 import { handleEmailRoutes } from "./email/routes.js";
-import { checkResendKey, fromAddress, isTestMode } from "./email/resend.js";
+import { checkResendKey, fromAddress, isTestMode, describeResendKey, resendKey } from "./email/resend.js";
 
 export { Inn };
 
@@ -173,15 +173,24 @@ async function handleSetup(request, env, origin) {
     }
   }
   // 3. Email guide (optional)
-  if (!cleanSecret(env.RESEND_API_KEY) && env.MOCK !== "1") {
+  if (!resendKey(env.RESEND_API_KEY) && env.MOCK !== "1") {
     checks.push(`<span class="muted">–</span> Email guide: off. Add the <code>RESEND_API_KEY</code> secret to switch it on.`);
   } else {
     const r = await checkResendKey(env);
     const from = escapeHtml(fromAddress(env));
-    checks.push(r.ok
-      ? `<span class="ok">✓</span> Resend key works (${escapeHtml(r.note)}). Sending from <code>${from}</code>.` +
-        (isTestMode(env) ? `<br><small>Test mode: until you add your own domain in Resend, emails only reach your Resend account address.</small>` : "")
-      : `<span class="bad">✗</span> Resend: ${escapeHtml(r.message)}<br><small>Create a key in Resend (API Keys → Create, Sending access) and paste it into <code>RESEND_API_KEY</code>.</small>`);
+    if (r.ok) {
+      checks.push(`<span class="ok">✓</span> Resend key works (${escapeHtml(r.note)}). Sending from <code>${from}</code>.` +
+        (isTestMode(env) ? `<br><small>Test mode: until you add your own domain in Resend, emails only reach your Resend account address.</small>` : ""));
+    } else {
+      const k = describeResendKey(env.RESEND_API_KEY);
+      const saved = `The key this site has starts with <code>${escapeHtml(k.start)}</code>` +
+        (k.end ? ` and ends with <code>${escapeHtml(k.end)}</code>` : "") + ` (${k.length} characters).`;
+      const advice = k.problems.length
+        ? `It ${escapeHtml(k.problems.join("; "))}.`
+        : `It looks complete, so Resend doesn't know it: it may have been deleted, or it's a key you replaced.`;
+      checks.push(`<span class="bad">✗</span> Resend: ${escapeHtml(r.message)}<br><small>${saved} ${advice}<br>
+Resend shows a new key in full only once, in the box that opens right after you create it. Copy it from that box (the API Keys list only shows part of each key), paste it into <code>RESEND_API_KEY</code> in the top Variables and Secrets section, then press Deploy.</small>`);
+    }
   }
   // 4. Owner link
   const inn = getInn(env);

@@ -70,4 +70,18 @@ check(await verifySvix(secret, { id: "msg_1", timestamp: ts, signature: `v1,bad 
 check(!(await verifySvix(secret, { id: "msg_1", timestamp: ts, signature: `v1,${sig}` }, body + " ")), "changed body rejected");
 check(!(await verifySvix(secret, { id: "msg_1", timestamp: String(Number(ts) - 600), signature: `v1,${sig}` }, body)), "old timestamp rejected");
 
+// Resend key: common paste mistakes are fixed, and the setup page can say what's wrong without showing the key
+const { resendKey, describeResendKey } = await import("../src/email/resend.js");
+const good = "re_AbCdEfGh_1234567890abcdefghijklmn";
+check(resendKey(` Bearer ${good}\n`) === good, "a pasted “Bearer ” and line break are removed from the key");
+check(resendKey(`RESEND_API_KEY=${good}`) === good && resendKey(`"${good.slice(0, 10)}\n ${good.slice(10)}"`) === good,
+  "a pasted name, quote marks or a line break inside are removed");
+const d = describeResendKey(good);
+check(d.problems.length === 0 && d.start === "re_AbCd" && d.end === "klmn" && d.length === 36, "a complete key is described by its start and end only", d);
+check(describeResendKey("re_AbCd...klmn").problems.some((p) => p.includes("shortened")), "a shortened preview key is spotted");
+check(describeResendKey("re_Ab••••klmn").problems.some((p) => p.includes("shortened")), "a masked key with dots is spotted");
+check(describeResendKey("sk-ant-api03-" + "x".repeat(90)).problems[0].includes("Claude key"), "a Claude key pasted by mistake is spotted");
+check(describeResendKey("1234567890:AAH" + "x".repeat(30)).problems[0].includes("Telegram"), "a Telegram token pasted by mistake is spotted");
+check(describeResendKey("re_abc").problems.some((p) => p.includes("too short")), "a cut-off key is spotted");
+
 console.log(`\nAll ${passed} schedule and template checks passed.`);

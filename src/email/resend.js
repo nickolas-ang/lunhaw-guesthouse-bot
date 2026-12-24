@@ -5,7 +5,30 @@ const API = "https://api.resend.com";
 const DEFAULT_FROM = "Lunhaw Garden <onboarding@resend.dev>";
 const USER_AGENT = "lunhaw-guesthouse-bot/1.1 (Cloudflare Workers)"; // Resend refuses requests without one
 
-export const emailReady = (env) => env.MOCK === "1" || Boolean(cleanSecret(env.RESEND_API_KEY));
+// The saved key, with common paste mistakes fixed: "Bearer " or "RESEND_API_KEY=" in front, spaces,
+// line breaks or invisible characters inside, quote marks around it. A real key has none of these.
+export function resendKey(raw) {
+  return cleanSecret(raw)
+    .replace(/^RESEND_API_KEY\s*[=:]\s*/i, "")
+    .replace(/^Bearer\s+/i, "")
+    .replace(/[\s\u00A0\u200B-\u200D\u2060\uFEFF]+/g, "")
+    .replace(/^["'`\u201C\u2018]+|["'`\u201D\u2019]+$/g, "");
+}
+
+// Describes the saved key without revealing it (shown on /setup, after the admin password).
+export function describeResendKey(raw) {
+  const key = resendKey(raw);
+  const problems = [];
+  if (/^sk-ant-/.test(key)) problems.push("looks like your Claude key, not a Resend key");
+  else if (/^\d{6,}:/.test(key)) problems.push("looks like your Telegram bot token, not a Resend key");
+  else if (!key.startsWith("re_")) problems.push("doesn't start with re_");
+  if (/[•*…]|\.\.\./.test(key)) problems.push("looks shortened (it has dots or stars), like the preview on Resend's API Keys page");
+  else if (/[^A-Za-z0-9_-]/.test(key)) problems.push("has an unusual character (a notes app may have changed it)");
+  if (key.length < 25) problems.push("looks too short (part of the key is missing)");
+  return { length: key.length, start: key.slice(0, 7), end: key.length > 14 ? key.slice(-4) : "", problems };
+}
+
+export const emailReady = (env) => env.MOCK === "1" || Boolean(resendKey(env.RESEND_API_KEY));
 export const fromAddress = (env) => cleanSecret(env.EMAIL_FROM) || DEFAULT_FROM;
 // Without your own domain, Resend only delivers to the address of your Resend account.
 export const isTestMode = (env) => /@resend\.dev>?$/i.test(fromAddress(env));
@@ -54,7 +77,7 @@ export async function sendEmail(env, email, sink) {
     return { ok: true, id };
   }
 
-  const key = cleanSecret(env.RESEND_API_KEY);
+  const key = resendKey(env.RESEND_API_KEY);
   if (!key) return { ok: false, kind: "auth", status: 0, message: "RESEND_API_KEY is not set" };
   try {
     const res = await fetch(`${API}/emails`, {
@@ -81,8 +104,13 @@ export async function sendEmail(env, email, sink) {
 
 // For the setup page: does the key work? A sending-only key is refused on /domains with "restricted_api_key", which still proves it's valid.
 export async function checkResendKey(env) {
-  if (env.MOCK === "1") return { ok: true, note: "mock" };
-  const key = cleanSecret(env.RESEND_API_KEY);
+  if (env.MOCK === "1") {
+    // Acts like Resend in tests: a key with obvious problems is refused the way Resend refuses it.
+    return describeResendKey(env.RESEND_API_KEY).problems.length
+      ? { ok: false, message: "400 validation_error API key is invalid" }
+      : { ok: true, note: "mock" };
+  }
+  const key = resendKey(env.RESEND_API_KEY);
   if (!key) return { ok: false, message: "RESEND_API_KEY is not set" };
   try {
     const res = await fetch(`${API}/domains`, { headers: { authorization: `Bearer ${key}`, "user-agent": USER_AGENT } });
