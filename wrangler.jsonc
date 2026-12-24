@@ -15,20 +15,32 @@
   "durable_objects": { "bindings": [{ "name": "INN", "class_name": "Inn" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Inn"] }],
 
-  // Daily summary to the owner at 13:00 UTC = 9 pm Philippine time.
+  // Daily summary to the owner at 13:00 UTC = 9 pm Philippine time (also tidies the email list).
+  // The follow-up emails don't need a cron: the Durable Object's alarm wakes up when each one is due.
   "triggers": { "crons": ["0 13 * * *"] },
 
   // Lets src/index.js import the info sheet (src/knowledge.md) as text.
   "rules": [{ "type": "Text", "globs": ["**/*.md"], "fallthrough": true }],
 
   // Settings you can change without touching the code.
-  // Secrets (ANTHROPIC_API_KEY, TELEGRAM_BOT_TOKEN, ADMIN_KEY) are added in the Cloudflare dashboard, never here.
+  // Secrets (ANTHROPIC_API_KEY, TELEGRAM_BOT_TOKEN, ADMIN_KEY, RESEND_API_KEY, RESEND_WEBHOOK_SECRET)
+  // are added in the Cloudflare dashboard, never here.
   "vars": {
     "MODEL": "claude-haiku-5-5",
     "DAILY_AI_LIMIT": "400",
     "IP_HOURLY_LIMIT": "30",
     "CHAT_MESSAGE_LIMIT": "40",
-    "OWNER_AI_LIMIT": "100"
+    "OWNER_AI_LIMIT": "100",
+
+    // Email guide. Empty EMAIL_FROM = Resend's test sender (onboarding@resend.dev), which only reaches your own
+    // Resend account address. After verifying a domain in Resend, set e.g. "Lunhaw Garden <hello@yourdomain.com>".
+    "EMAIL_FROM": "",
+    "EMAIL_REPLY_TO": "",
+    // Resend's free plan sends up to 100 emails a day; this leaves a little room.
+    "EMAIL_DAILY_LIMIT": "90",
+    // Seconds after confirming for emails 1-6 at "demo speed" (real timing is day 0, 2, 7, 30, 90, 180).
+    "DEMO_STEP_SECONDS": "0,60,120,240,420,600",
+    "SIGNUP_HOURLY_LIMIT": "5"
   },
 
   // Keeps recent logs in the dashboard (Workers & Pages > this Worker > Logs).

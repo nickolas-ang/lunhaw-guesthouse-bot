@@ -1,13 +1,13 @@
 {
   "name": "lunhaw-guesthouse-bot",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "AI guest assistant demo for Lunhaw Garden Guesthouse (a made-up guesthouse), with an owner side on Telegram.",
+  "description": "AI guest assistant and email follow-up demo for Lunhaw Garden Guesthouse (a made-up guesthouse), with an owner side on Telegram.",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "test": "node test/smoke.mjs"
+    "test": "node test/schedule.test.mjs && node test/smoke.mjs"
   },
   "devDependencies": {
     "wrangler": "4.172.1"

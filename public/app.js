@@ -1,5 +1,6 @@
 (() => {
   const STORE_KEY = "lunhaw-session";
+  const LEAD_KEY = "lunhaw-lead"; // set when the guest arrived from one of our emails (see lead.js)
   const WELCOME = "Hi! I'm the Lunhaw Garden assistant. Ask me about rooms, prices, airport pickup, island hopping or a booking, in any language.\n\nOur team can read this chat so we can follow up with you.";
 
   const log = document.querySelector(".log");
@@ -31,6 +32,22 @@
   function saveSession(value) {
     try { localStorage.setItem(STORE_KEY, value); } catch (e) { /* ignore */ }
   }
+  function getLead() {
+    try {
+      const v = localStorage.getItem(LEAD_KEY);
+      return v && /^[A-Za-z0-9]{10}$/.test(v) ? v : null;
+    } catch (e) { return null; }
+  }
+
+  // Links from our emails look like /?lead=ABC&ask=Can you book... : remember the reader, prefill their question.
+  let askPrefill = "";
+  try {
+    const url = new URL(location.href);
+    const lead = url.searchParams.get("lead");
+    if (lead && /^[A-Za-z0-9]{10}$/.test(lead)) localStorage.setItem(LEAD_KEY, lead);
+    askPrefill = (url.searchParams.get("ask") || "").slice(0, 300);
+    if (lead || askPrefill) history.replaceState(null, "", url.pathname + url.hash);
+  } catch (e) { /* storage can be blocked; nothing breaks */ }
 
   function add(role, text) {
     const el = document.createElement("div");
@@ -89,7 +106,7 @@
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ session, text }),
+        body: JSON.stringify({ session, text, lead: getLead() }),
       });
       const data = await res.json();
       typing.remove();
@@ -164,4 +181,9 @@
   });
 
   loadHistory();
+  if (askPrefill) {
+    input.value = askPrefill;
+    autosize();
+    input.focus();
+  }
 })();

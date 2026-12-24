@@ -1,8 +1,10 @@
-// The owner's side, on Telegram: alerts, replies to guests, confirm/decline, questions, and summaries.
+// The owner's side, on Telegram: alerts, replies to guests, confirm/decline, questions, summaries,
+// and the email list (hot-lead alerts, personal emails, /leads).
 import { getInn, escapeHtml, manilaTime, manilaLongDay, manilaMidnight, shortDate } from "./util.js";
 import { tg, sendMessage, buttons } from "./telegram.js";
 import { translateForGuest, answerOwner } from "./claude.js";
 import { estimateStay, peso } from "./rates.js";
+import { LINKS, STEP_COUNT } from "./email/sequence.js";
 
 const DAY = 86400000;
 const PRIVATE = "This is a private bot for the Lunhaw Garden team.";
@@ -34,7 +36,30 @@ export const HELP = [
   "• Tap <b>Confirm</b> or <b>Decline</b> on a booking request to tell the guest.",
   "• Ask me anything, like “What did guests ask today?” or “Who wanted airport pickup?”",
   "• /summary shows today so far. A daily summary arrives at 9 pm.",
+  "• 🔥 Hot-lead alerts arrive when an email reader taps the offer or clicks 3 links. Tap <b>Email them</b> to send a personal note.",
+  "• /leads shows your email sign-ups.",
 ].join("\n");
+
+const LEAD_STATUS = {
+  pending: "waiting to confirm",
+  active: "in the series",
+  completed: "finished the series",
+  kept: "stayed on the list",
+  booked: "booked in the chat",
+  unsubscribed: "unsubscribed",
+  bounced: "bounced",
+  complained: "marked an email as spam",
+  invalid: "has an invalid address",
+  paused: "is paused",
+};
+
+function leadProgress(l) {
+  if (l.status === "active") return `email ${l.sent} of ${l.steps} sent`;
+  if (l.status === "completed") return `got all ${l.steps} emails`;
+  return LEAD_STATUS[l.status] || l.status;
+}
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const isEnglish = (lang) => !lang || /^english$/i.test(lang);
 const guestLabel = (conv) => (conv.guestName ? `${conv.guestName} (#${conv.code})` : `Guest #${conv.code}`);
@@ -82,6 +107,14 @@ export async function sendAlert(env, fin, result, errorText) {
   }
   if (result.reply_en) lines.push(`<b>Assistant replied:</b> “${escapeHtml(result.reply_en)}”`);
   if (errorText) lines.push(`<b>Problem:</b> ${escapeHtml(errorText.slice(0, 300))}`);
+  if (fin.lead) {
+    const l = fin.lead;
+    const stop = l.stopped ? " Their follow-up emails have stopped." : "";
+    lines.push(
+      `📧 <b>Came from your email guide:</b> ${escapeHtml(l.name || "no name")} · ${escapeHtml(l.email)} ` +
+      `(signed up ${escapeHtml(manilaLongDay(l.createdAt))}, ${plural(l.clicks, "click")}).${stop}`,
+    );
+  }
 
   const row = [{ text: "Reply", callback_data: `r:${conv.code}` }];
   if (fin.alert === "booking" || fin.alert === "booking_update") {
@@ -133,6 +166,7 @@ async function onCallback(env, inn, owner, cq) {
     return;
   }
   const [action, code] = String(cq.data || "").split(":");
+  if (action === "e") return promptLeadEmail(env, inn, chatId, cq, code);
   const conv = await inn.conversationByCode(code);
   if (!conv) {
     await tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "I can't find that chat any more." });
@@ -164,6 +198,109 @@ async function onCallback(env, inn, owner, cq) {
     return;
   }
   await tg(env, "answerCallbackQuery", { callback_query_id: cq.id });
+}
+
+// ---------- email list ----------
+
+// Sent when an email reader taps the offer or has clicked 3 links.
+export async function sendHotLeadAlert(env, lead, key, step) {
+  const inn = getInn(env);
+  const owner = await inn.owner();
+  if (!owner || !lead) return;
+  const label = LINKS[key]?.label || "a link";
+  const where = step >= 0 && step < STEP_COUNT ? `email ${step + 1} of ${STEP_COUNT}` : "your personal email";
+  const did = LINKS[key]?.hot
+    ? `Tapped “${label}” in ${where} (the GARDEN3 free-pickup offer)`
+    : `Has clicked ${plural(lead.clicks, "link")} in your emails (latest: “${label}” in ${where})`;
+  const lines = [
+    `🔥 <b>HOT LEAD</b> · ${manilaTime(Date.now())}`,
+    `<b>Who:</b> ${escapeHtml(lead.name || "no name given")} · ${escapeHtml(lead.email)}`,
+    `<b>Did:</b> ${escapeHtml(did)}`,
+    `<b>So far:</b> signed up ${escapeHtml(manilaLongDay(lead.createdAt))} · ${lead.sent} of ${lead.steps} emails sent · ` +
+      `${plural(lead.clicks, "click")}${lead.demo ? " · demo speed" : ""}`,
+    "",
+    "<i>A short personal note now could turn this into a booking. Tap Email them, or reply to this message.</i>",
+  ];
+  const res = await sendMessage(env, owner.chatId, lines.join("\n"), buttons([[{ text: "✉️ Email them", callback_data: `e:${lead.ref}` }]]));
+  if (res.ok) await inn.linkTelegramMessage({ messageId: res.result.message_id, convId: `lead:${lead.ref}`, kind: "email" });
+}
+
+async function promptLeadEmail(env, inn, chatId, cq, ref) {
+  const lead = await inn.leadByRef(ref);
+  if (!lead) {
+    await tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "I can't find that sign-up any more." });
+    return;
+  }
+  await tg(env, "answerCallbackQuery", { callback_query_id: cq.id });
+  const who = escapeHtml(lead.name || lead.email);
+  if (!["active", "completed", "kept", "booked"].includes(lead.status)) {
+    await sendMessage(env, chatId, `${who} ${escapeHtml(CANT_EMAIL[lead.status] || "can't be emailed")}, so I can't email them.`);
+    return;
+  }
+  const res = await sendMessage(
+    env, chatId,
+    `✍️ Type a short email to <b>${who}</b> (${escapeHtml(lead.email)}). I'll send it from Lunhaw Garden, with an unsubscribe link.`,
+    { reply_markup: { force_reply: true, input_field_placeholder: `Email to ${lead.name || "the guest"}` } },
+  );
+  if (res.ok) await inn.linkTelegramMessage({ messageId: res.result.message_id, convId: `lead:${lead.ref}`, kind: "email" });
+}
+
+// Why someone on the list can't get a personal email.
+const CANT_EMAIL = {
+  pending: "hasn't confirmed their email yet",
+  unsubscribed: "unsubscribed",
+  bounced: "has an address that bounced",
+  complained: "marked one of your emails as spam",
+  invalid: "has an invalid address",
+  paused: "is paused because Resend is in test mode",
+};
+
+const NOTE_ERRORS = {
+  missing: "I can't find that sign-up any more.",
+  not_ready: "email isn't set up yet. Add the RESEND_API_KEY secret in Cloudflare.",
+  demo_full: "today's email limit is used up. Try again tomorrow.",
+  test_mode: "Resend is in test mode, so it can only email your own address. Connect a domain in Resend to email guests.",
+  auth: "Resend didn't accept the API key. Check RESEND_API_KEY in Cloudflare.",
+  config: "Resend refused the sender address. Check EMAIL_FROM and your domain in Resend.",
+  invalid: "Resend says the address isn't valid.",
+  rate: "Resend is busy. Try again in a minute.",
+};
+
+async function emailLead(env, inn, chatId, ref, text, owner, messageId) {
+  const out = await inn.ownerNote({ ref, text, ownerName: owner.name || "", messageId });
+  if (out.ok) {
+    return sendMessage(env, chatId, `✅ Emailed ${escapeHtml(out.name || out.email)} (${escapeHtml(out.email)}):\n<i>${escapeHtml(text)}</i>`);
+  }
+  const who = out.name || out.email || "this person";
+  const why = NOTE_ERRORS[out.error] ||
+    (CANT_EMAIL[out.error] ? `${who} ${CANT_EMAIL[out.error]}.` : "sending failed. Try again in a few minutes.");
+  return sendMessage(env, chatId, `❌ Not sent: ${escapeHtml(why)}`);
+}
+
+async function sendLeads(env, inn, chatId) {
+  const d = await inn.leads();
+  const s = d.byStatus;
+  const total = Object.values(s).reduce((a, b) => a + b, 0);
+  const page = d.origin ? `${d.origin}/guide` : "/guide";
+  if (!total) return sendMessage(env, chatId, `📧 No email sign-ups yet. Share your guide page: ${escapeHtml(page)}`);
+  const lines = [`📧 <b>EMAIL GUIDE</b> · ${manilaLongDay(Date.now())}`];
+  lines.push(
+    `<b>Sign-ups:</b> ${total} · in the series ${s.active || 0} · finished ${(s.completed || 0) + (s.kept || 0)} · booked ${s.booked || 0}`,
+  );
+  const other = [];
+  if (s.pending) other.push(`waiting to confirm ${s.pending}`);
+  if (s.unsubscribed) other.push(`unsubscribed ${s.unsubscribed}`);
+  const bad = (s.bounced || 0) + (s.complained || 0) + (s.invalid || 0);
+  if (bad) other.push(`bounced or spam ${bad}`);
+  if (other.length) lines.push(other.join(" · "));
+  lines.push(`<b>Emails sent today:</b> ${d.sentToday} of ${d.limit}`);
+  lines.push("<b>Latest:</b>");
+  for (const l of d.latest) {
+    const clicks = l.clicks ? ` · ${plural(l.clicks, "click")}` : "";
+    lines.push(`• ${escapeHtml(l.name || "no name")} · ${escapeHtml(l.email)} · ${escapeHtml(leadProgress(l))}${clicks}${l.hot ? " 🔥" : ""}`);
+  }
+  if (d.origin) lines.push(`<i>Full list and stats: ${escapeHtml(d.origin)}/admin</i>`);
+  return sendMessage(env, chatId, lines.join("\n"));
 }
 
 async function askAnything(env, inn, chatId, question) {
@@ -220,6 +357,10 @@ export async function handleTelegramUpdate(env, update) {
   // A reply to an alert or to a "Type your reply" prompt goes to that guest.
   if (msg.reply_to_message) {
     const link = await inn.findTelegramLink(msg.reply_to_message.message_id);
+    // ...or, for a hot-lead alert or an "email them" prompt, becomes an email to that reader.
+    if (link?.kind === "email" && link.conv_id.startsWith("lead:")) {
+      return emailLead(env, inn, chatId, link.conv_id.slice(5), text, owner, msg.message_id);
+    }
     if (link) {
       const conv = await inn.conversationById(link.conv_id);
       if (conv) return replyToGuest(env, inn, chatId, conv, text, "✅ Sent to");
@@ -232,6 +373,7 @@ export async function handleTelegramUpdate(env, update) {
     if (conv) return replyToGuest(env, inn, chatId, conv, byCode[2].trim(), "✅ Sent to");
   }
   if (/^\/summary\b/.test(text)) return sendSummary(env, "today");
+  if (/^\/leads\b/.test(text)) return sendLeads(env, inn, chatId);
   if (/^\/help\b/.test(text)) return sendMessage(env, chatId, HELP);
   return askAnything(env, inn, chatId, text);
 }
@@ -273,6 +415,18 @@ export async function sendSummary(env, mode) {
       for (const u of s.unanswered) lines.push(`• “${escapeHtml(u.q)}” (${u.guests} guest${u.guests === 1 ? "" : "s"})`);
       lines.push("<i>Add these answers to the info sheet so the assistant can answer next time.</i>");
     }
+  }
+  const e = await inn.emailStats({ since, until: now });
+  if (e.signups || e.sent || e.clicks || e.unsubscribed || e.bounced) {
+    const parts = [plural(e.signups, "sign-up")];
+    if (e.confirmed) parts.push(`${e.confirmed} confirmed`);
+    parts.push(`${plural(e.sent, "email")} sent`);
+    if (e.clicks) parts.push(plural(e.clicks, "click"));
+    if (e.hot) parts.push(`${plural(e.hot, "hot lead")} 🔥`);
+    if (e.booked) parts.push(`${plural(e.booked, "booking request")} from email`);
+    if (e.unsubscribed) parts.push(`${e.unsubscribed} unsubscribed`);
+    if (e.bounced) parts.push(`${e.bounced} bounced or spam`);
+    lines.push(`<b>Email guide:</b> ${parts.join(", ")}`);
   }
   if (s.waiting.length) {
     lines.push("<b>Waiting for you:</b>");

@@ -150,14 +150,168 @@ h1 {
   padding-right: max(20px, env(safe-area-inset-right, 0px));
 }
 
+.foot a { color: var(--green); }
+
+/* ---------- free guide link on the chat page ---------- */
+.guide-cta {
+  display: flex; align-items: center; gap: 14px; margin: 0 0 30px; padding: 16px 18px;
+  background: #fff; border: 1px solid var(--line); border-radius: 16px; color: var(--ink); text-decoration: none;
+  box-shadow: 0 1px 2px rgba(23, 46, 38, .05);
+}
+.guide-cta:hover { border-color: #C9DCD3; background: #FCFEFD; }
+.guide-cta-icon {
+  flex: none; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--sand); color: var(--green-ink); font-size: 20px;
+}
+.guide-cta-text { min-width: 0; flex: 1; }
+.guide-cta-text b { display: block; font-size: 15.5px; color: var(--green-ink); }
+.guide-cta-text span { display: block; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
+.guide-cta-arrow { flex: none; color: var(--leaf); font-size: 20px; font-weight: 600; }
+
+/* ---------- guide sign-up page ---------- */
+.signup-card {
+  grid-area: chat; position: sticky; top: 16px; min-width: 0;
+  background: var(--card); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); padding: 24px 24px 22px;
+}
+.signup h2, .signup-done h2 { font: 700 21px/1.3 Lora, Georgia, serif; color: var(--green-ink); margin: 0 0 16px; }
+.field { margin: 0 0 14px; }
+.field label { display: block; font-size: 13.5px; font-weight: 600; margin: 0 0 6px; }
+.field input {
+  width: 100%; font: inherit; font-size: 15px; color: var(--ink); background: #FCFDFC;
+  border: 1px solid #D6E0DB; border-radius: 12px; padding: 11px 14px; outline: none;
+}
+.field input:focus { border-color: var(--leaf); box-shadow: 0 0 0 3px #DCEEE5; background: #fff; }
+.speed { border: 0; margin: 4px 0 14px; padding: 0; min-width: 0; }
+.speed legend { font-size: 13.5px; font-weight: 600; margin: 0 0 8px; padding: 0; }
+.opt {
+  display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; margin: 0 0 8px; cursor: pointer;
+  border: 1px solid #D6E0DB; border-radius: 12px; background: #FCFDFC;
+}
+.opt:has(input:checked) { border-color: var(--leaf); background: #F1F8F4; }
+.opt input { margin: 3px 0 0; accent-color: var(--green); flex: none; }
+.opt span { font-size: 13.5px; color: var(--muted); line-height: 1.4; }
+.opt b { display: block; font-size: 14.5px; color: var(--ink); }
+.consent { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; color: #36443E; line-height: 1.45; margin: 4px 0 16px; cursor: pointer; }
+.consent input { margin: 2px 0 0; accent-color: var(--green); flex: none; width: 16px; height: 16px; }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.signup button, .signup-done button {
+  width: 100%; font: inherit; font-size: 15.5px; font-weight: 700; color: #fff; background: var(--green);
+  border: 0; border-radius: 12px; padding: 13px 18px; cursor: pointer;
+}
+.signup button:hover { background: var(--green-ink); }
+.signup button:disabled { background: #9DB5AB; cursor: default; }
+.form-msg { margin: 12px 0 0; font-size: 13.5px; color: var(--leaf); min-height: 1px; }
+.form-msg:empty { margin: 0; }
+.form-msg.error { color: #A12A1E; }
+.test-note {
+  margin: 14px 0 0; font-size: 12.5px; color: #6B4A12; background: #FFF8EA;
+  border: 1px solid #F0DEB8; border-radius: 10px; padding: 8px 12px;
+}
+.signup-done { text-align: center; outline: none; }
+.done-icon {
+  width: 52px; height: 52px; margin: 4px auto 14px; border-radius: 50%; display: grid; place-items: center;
+  background: #E3F2EA; color: var(--green); font-size: 26px; font-weight: 700;
+}
+.done-msg { margin: 0 0 12px; color: #36443E; }
+.done-small { margin: 0 0 18px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.signup-done button { background: #EEF4F1; color: var(--green); }
+.signup-done button:hover { background: #E2EEE8; }
+
+.section-title { font: 700 19px/1.3 Lora, Georgia, serif; margin: 6px 0 14px; color: var(--green-ink); }
+.days3 { list-style: none; padding: 0; margin: 0 0 34px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.days3 li { background: rgba(255,255,255,.75); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.day-tag { display: inline-block; font-size: 11.5px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--leaf); margin-bottom: 4px; }
+.days3 b { display: block; font-size: 15.5px; color: var(--green-ink); margin-bottom: 4px; }
+.days3 li > span:last-child { display: block; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
+
+.timeline { list-style: none; margin: 0 0 34px; padding: 0; max-width: 62ch; position: relative; }
+.timeline::before { content: ""; position: absolute; left: 66px; top: 8px; bottom: 8px; width: 2px; background: #D9E6DF; border-radius: 1px; }
+.timeline li { display: flex; gap: 22px; align-items: flex-start; padding: 0 0 14px; position: relative; }
+.timeline li::before {
+  content: ""; position: absolute; left: 62px; top: 6px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--card); border: 2px solid var(--leaf);
+}
+.timeline .when { flex: none; width: 56px; font-size: 12.5px; font-weight: 700; color: var(--leaf); text-align: right; padding-top: 1px; white-space: nowrap; }
+.timeline li > span:last-child { padding-left: 14px; min-width: 0; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
+.timeline b { display: block; font-size: 15px; color: var(--ink); }
+
+/* ---------- the guide itself ---------- */
+.article {
+  max-width: 760px; margin: 0 auto;
+  padding-block: 8px 40px;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+.article-head { padding: 26px 0 8px; }
+.article-head .lede { max-width: 62ch; }
+.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.toc a {
+  font-size: 13px; font-weight: 600; color: var(--green-ink); text-decoration: none;
+  background: #fff; border: 1px solid #CFE0D8; border-radius: 999px; padding: 6px 12px;
+}
+.toc a:hover { background: #F1F7F4; }
+.block, .day { margin: 34px 0 0; scroll-margin-top: 16px; }
+.block h2, .day h2, .cta-card h2 { font: 700 23px/1.25 Lora, Georgia, serif; color: var(--green-ink); margin: 0 0 14px; text-wrap: balance; }
+.checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.checks li {
+  position: relative; padding: 12px 16px 12px 44px; background: rgba(255,255,255,.75);
+  border: 1px solid var(--line); border-radius: 14px; color: #36443E;
+}
+.checks li::before {
+  content: "✓"; position: absolute; left: 14px; top: 12px; width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center; background: #E3F2EA; color: var(--green); font-size: 12px; font-weight: 700;
+}
+.checks b { color: var(--ink); }
+.day { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 22px 22px 18px; box-shadow: 0 1px 2px rgba(23, 46, 38, .05); }
+.day-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.day-head h2 { margin: 0; }
+.day-num {
+  font-size: 12px; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; color: var(--sand);
+  background: var(--green); border-radius: 999px; padding: 4px 10px;
+}
+.plan { list-style: none; padding: 0; margin: 14px 0 12px; }
+.plan li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 14px; padding: 12px 0; border-top: 1px solid #EEF1EF; }
+.plan li:first-child { border-top: 0; }
+.plan .when { font-size: 13px; font-weight: 700; color: var(--leaf); padding-top: 2px; }
+.plan b { display: block; color: var(--ink); font-size: 15.5px; margin-bottom: 2px; }
+.plan div { color: #36443E; min-width: 0; }
+.tip {
+  margin: 4px 0 0; font-size: 14px; color: #36443E; background: #F3F8F5;
+  border: 1px solid #DCEBE3; border-radius: 12px; padding: 11px 14px;
+}
+.table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+.cost { width: 100%; border-collapse: collapse; font-size: 15px; }
+.cost th, .cost td { padding: 11px 16px; text-align: left; border-bottom: 1px solid #EEF1EF; }
+.cost thead th { font-size: 12px; letter-spacing: .5px; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.cost .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cost tfoot th, .cost tfoot td { border-bottom: 0; font-weight: 700; color: var(--green-ink); background: #F6FAF8; }
+.small { font-size: 13.5px; color: var(--muted); margin: 10px 0 0; }
+.cta-card {
+  margin: 36px 0 22px; display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;
+  background: var(--green); color: #E9F2EE; border-radius: 20px; padding: 22px 24px;
+}
+.cta-card h2 { color: #fff; margin: 0 0 4px; }
+.cta-card p { margin: 0; }
+.cta-card > div { min-width: 0; flex: 1 1 260px; }
+.cta-btn {
+  flex: none; font-weight: 700; color: var(--green-ink); background: var(--sand); text-decoration: none;
+  border-radius: 12px; padding: 12px 20px;
+}
+.cta-btn:hover { background: #fff; }
+
 @media (max-width: 900px) {
   .wrap { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "chat" "bottom"; grid-template-rows: none; row-gap: 0; }
   .intro-top { padding-top: 6px; }
   .chat { position: static; height: 76vh; min-height: 480px; margin-bottom: 32px; }
+  .signup-card { position: static; margin-bottom: 34px; }
   .lede { margin-bottom: 22px; }
 }
 @media (max-width: 560px) {
   .facts { grid-template-columns: minmax(0, 1fr); }
+  .days3 { grid-template-columns: minmax(0, 1fr); }
   .brand-place { display: none; }
   .msg { max-width: 92%; }
+  .signup-card { padding: 20px 18px; }
+  .day { padding: 18px 16px 14px; }
+  .plan li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }

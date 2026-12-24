@@ -40,6 +40,7 @@ All prices are per room per night, in Philippine pesos (₱), with taxes include
 - **Extra bed:** ₱500 per night, in the Pool View Double and the Deluxe King only.
 - **Children:** under 6 stay free in the existing beds. Baby cots are free (2 available, please book ahead).
 - **Book direct:** guests who book through this chat get a free calamansi juice at the café.
+- **Code GARDEN3 (email offer):** a free airport pickup by car (up to 3 guests, normally ₱500) on direct bookings of 3 nights or more made through this chat. One pickup per booking. Send your flight details at least 24 hours before you land. Our team adds it when they confirm the booking.
 
 ## What every room has
 
@@ -262,6 +263,12 @@ Not in the room rate. Breakfast is ₱280 per person (children under 12: ₱180)
 
 **Can I get a discount?**
 Stays of 7 nights or more get 10% off, and booking through this chat gets you a free calamansi juice at the café. For 30 nights or more, our team will quote you a monthly rate.
+
+**I have the code GARDEN3. How do I use it?**
+Book 3 nights or more here in this chat and mention GARDEN3: our team adds a free airport pickup by car (up to 3 guests) when they confirm your booking. Please send us your flight details at least 24 hours before you land.
+
+**Do you have a travel guide? / Can I get your Bohol guide?**
+Yes! Our free guide "3 easy days in Bohol" plans one beach day, one island-hopping day and one countryside day. Sign up on our guide page (the "Free guide" link on this website) and it arrives by email within a minute. You can unsubscribe from our emails in one tap.
 
 **Do you need a deposit?**
 For direct bookings, yes: the first night, paid by GCash, Maya or a card payment link within 24 hours of our confirmation. If you arrive within the next 48 hours, just pay when you arrive.

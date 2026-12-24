@@ -1,15 +1,20 @@
-// Lunhaw Garden Guesthouse: AI guest assistant (demo) on Cloudflare Workers.
+// Lunhaw Garden Guesthouse: AI guest assistant and email follow-up (demo) on Cloudflare Workers.
 // Guests chat on the website; the owner gets alerts, replies and a daily summary on Telegram.
+// Readers of the free Bohol guide get 6 follow-up emails through Resend (src/email/).
 import KNOWLEDGE from "./knowledge.md";
 import { Inn } from "./inn.js";
 import { guestTurn, callClaude } from "./claude.js";
 import { tg } from "./telegram.js";
 import { sendAlert, handleTelegramUpdate, sendSummary } from "./owner.js";
 import { getInn, json, escapeHtml, sha256Hex, safeEqual, cleanSecret, describeApiKey } from "./util.js";
+import { page } from "./pages.js";
+import { handleEmailRoutes } from "./email/routes.js";
+import { checkResendKey, fromAddress, isTestMode } from "./email/resend.js";
 
 export { Inn };
 
 const SESSION_RE = /^[A-Za-z0-9_-]{16,64}$/;
+const LEAD_RE = /^[A-Za-z0-9]{10}$/;
 const MAX_MESSAGE = 600;
 
 const LIMIT_REPLIES = {
@@ -39,10 +44,11 @@ async function handleChat(request, env, ctx) {
   const session = String(body?.session || "");
   const text = String(body?.text || "").replace(/\s+/g, " ").trim().slice(0, MAX_MESSAGE);
   if (!SESSION_RE.test(session) || !text) return json({ error: "bad_request" }, 400);
+  const lead = LEAD_RE.test(String(body?.lead || "")) ? body.lead : null; // set when the guest came from one of our emails
 
   const inn = getInn(env);
   const ip = request.headers.get("CF-Connecting-IP") || "local";
-  const start = await inn.beginTurn({ session, text, ip, limits: limits(env) });
+  const start = await inn.beginTurn({ session, text, ip, limits: limits(env), lead });
   if (!start.ok) return json({ reply: LIMIT_REPLIES[start.reason], limited: start.reason, waiting: start.waiting });
 
   let result;
@@ -91,31 +97,21 @@ async function handleTelegram(request, env, ctx) {
 
 // ---------- one-time setup page ----------
 
-function page(title, bodyHtml, status = 200) {
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${escapeHtml(title)}</title><meta name="robots" content="noindex">
-<style>
-body{font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;background:#FBF7EF;color:#1E2A25}
-main{max-width:560px;margin:0 auto;padding:40px 20px}
-h1{font-size:22px;margin:0 0 6px;color:#1F5E4B}
-p.sub{margin:0 0 24px;color:#56645E}
-ol{padding-left:20px} li{margin:10px 0}
-.ok{color:#1F7A4D;font-weight:600}.bad{color:#B3261E;font-weight:600}
-.card{background:#fff;border:1px solid #E3DED3;border-radius:14px;padding:18px 20px;margin:16px 0}
-input{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #C9D3CE;border-radius:10px;font:inherit}
-button,.btn{display:inline-block;margin-top:12px;background:#1F5E4B;color:#fff;border:0;border-radius:10px;padding:11px 18px;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
-code{background:#EEF3F0;padding:1px 5px;border-radius:5px}
-small{color:#56645E}
-</style></head><body><main>${bodyHtml}</main></body></html>`;
-  return new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
-}
-
 const SECRET_NAMES = ["ANTHROPIC_API_KEY", "TELEGRAM_BOT_TOKEN", "ADMIN_KEY"];
+const OPTIONAL_SECRETS = [
+  ["RESEND_API_KEY", "for the email guide"],
+  ["RESEND_WEBHOOK_SECRET", "delivery and bounce reports"],
+];
 
 // Shows only whether each secret exists, never its value.
 function secretList(env) {
-  return `<div class="card"><b>Secrets this site can see</b><ol>${SECRET_NAMES.map((n) =>
-    `<li>${cleanSecret(env[n]) ? '<span class="ok">✓ set</span>' : '<span class="bad">✗ missing</span>'} <code>${n}</code></li>`).join("")}</ol>
+  const row = (n, note) => {
+    const mark = cleanSecret(env[n])
+      ? '<span class="ok">✓ set</span>'
+      : note ? '<span class="muted">– not set</span>' : '<span class="bad">✗ missing</span>';
+    return `<li>${mark} <code>${n}</code>${note ? ` <small>(optional, ${note})</small>` : ""}</li>`;
+  };
+  return `<div class="card"><b>Secrets this site can see</b><ol>${SECRET_NAMES.map((n) => row(n)).join("")}${OPTIONAL_SECRETS.map(([n, note]) => row(n, note)).join("")}</ol>
 <small>Names must match exactly. Add missing ones in Cloudflare: your Worker → Settings → Variables and Secrets (type: Secret), then Deploy.</small></div>`;
 }
 
@@ -176,7 +172,18 @@ async function handleSetup(request, env, origin) {
         : `<span class="bad">✗</span> Telegram webhook: ${escapeHtml(hook.description || "failed")}`);
     }
   }
-  // 3. Owner link
+  // 3. Email guide (optional)
+  if (!cleanSecret(env.RESEND_API_KEY) && env.MOCK !== "1") {
+    checks.push(`<span class="muted">–</span> Email guide: off. Add the <code>RESEND_API_KEY</code> secret to switch it on.`);
+  } else {
+    const r = await checkResendKey(env);
+    const from = escapeHtml(fromAddress(env));
+    checks.push(r.ok
+      ? `<span class="ok">✓</span> Resend key works (${escapeHtml(r.note)}). Sending from <code>${from}</code>.` +
+        (isTestMode(env) ? `<br><small>Test mode: until you add your own domain in Resend, emails only reach your Resend account address.</small>` : "")
+      : `<span class="bad">✗</span> Resend: ${escapeHtml(r.message)}<br><small>Create a key in Resend (API Keys → Create, Sending access) and paste it into <code>RESEND_API_KEY</code>.</small>`);
+  }
+  // 4. Owner link
   const inn = getInn(env);
   const owner = await inn.owner();
   let linkHtml = "";
@@ -189,7 +196,7 @@ async function handleSetup(request, env, origin) {
   }
   return page("Setup", `<h1>Setup results</h1><p class="sub">Run this again any time; it's safe.</p>
 <div class="card"><ol>${checks.map((c) => `<li>${c}</li>`).join("")}</ol></div>${linkHtml}
-<p><small>After linking, chat on the <a href="/">guest page</a>. Alerts arrive in Telegram.</small></p>`);
+<p><small>After linking, chat on the <a href="/">guest page</a>. Alerts arrive in Telegram. The email guide's sign-up page is <a href="/guide">/guide</a>, and its dashboard is <a href="/admin">/admin</a>.</small></p>`);
 }
 
 // ---------- entry points ----------
@@ -204,11 +211,9 @@ export default {
       if (url.pathname === "/tg" && request.method === "POST") return await handleTelegram(request, env, ctx);
       if (url.pathname === "/setup") return await handleSetup(request, env, url.origin);
       if (url.pathname === "/health") return json({ ok: true });
-      if (env.MOCK === "1" && url.pathname === "/__mock/outbox") return json(await getInn(env).mockOutbox());
-      if (env.MOCK === "1" && url.pathname === "/__mock/summary") {
-        await sendSummary(env, url.searchParams.get("mode") || "today");
-        return json({ ok: true });
-      }
+      const emailResponse = await handleEmailRoutes(request, env, ctx, url);
+      if (emailResponse) return emailResponse;
+      if (env.MOCK === "1" && url.pathname.startsWith("/__mock/")) return await handleMock(url, env);
     } catch (err) {
       console.error("request failed:", err?.stack || err);
       return json({ error: "server_error" }, 500);
@@ -219,5 +224,24 @@ export default {
   // Cron trigger (wrangler.jsonc): 13:00 UTC = 9 pm in the Philippines.
   async scheduled(event, env, ctx) {
     ctx.waitUntil(sendSummary(env, "daily").catch((e) => console.error("summary failed:", e.message)));
+    ctx.waitUntil(getInn(env).emailMaintenance().catch((e) => console.error("email maintenance failed:", e.message)));
   },
 };
+
+// Local tests only (MOCK=1).
+async function handleMock(url, env) {
+  const inn = getInn(env);
+  const q = (k) => url.searchParams.get(k) || "";
+  if (url.pathname === "/__mock/outbox") return json(await inn.mockOutbox());
+  if (url.pathname === "/__mock/summary") {
+    await sendSummary(env, q("mode") || "today");
+    return json({ ok: true });
+  }
+  if (url.pathname === "/__mock/contact") return json(await inn.mockContact({ email: q("email") }));
+  if (url.pathname === "/__mock/age") {
+    await inn.mockAge({ email: q("email"), days: Number(q("days")) || 8 });
+    return json({ ok: true });
+  }
+  if (url.pathname === "/__mock/maintenance") return json(await inn.emailMaintenance());
+  return json({ error: "unknown mock route" }, 404);
+}
