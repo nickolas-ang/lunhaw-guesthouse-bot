@@ -34,7 +34,7 @@
 
     // Email guide. Empty EMAIL_FROM = Resend's test sender (onboarding@resend.dev), which only reaches your own
     // Resend account address. After verifying a domain in Resend, set e.g. "Lunhaw Garden <hello@yourdomain.com>".
-    "EMAIL_FROM": "",
+    "EMAIL_FROM": "Lunhaw Garden <hello@lunhaw.angrattanak.com>",
     "EMAIL_REPLY_TO": "",
     // Resend's free plan sends up to 100 emails a day; this leaves a little room.
     "EMAIL_DAILY_LIMIT": "90",

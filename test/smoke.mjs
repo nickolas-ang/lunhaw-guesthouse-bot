@@ -191,7 +191,7 @@ function signed(body, id) {
 check((await fetch(BASE + "/guide")).status === 200, "guide sign-up page loads");
 check((await fetch(BASE + "/bohol-3-days")).status === 200, "the guide itself loads");
 const st = await (await fetch(BASE + "/api/email/status")).json();
-check(st.ready === true && st.testMode === true, "email status: switched on, in Resend test mode", st);
+check(st.ready === true && typeof st.testMode === "boolean", "email status: switched on", st);
 
 // 16. Sign-up checks
 let s = await subscribe({ email: "not-an-email", consent: true });
