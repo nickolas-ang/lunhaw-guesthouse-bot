@@ -18,6 +18,15 @@ export function escapeHtml(s) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
+// The owner's AI helper sometimes answers in Markdown, but Telegram gets HTML. Escape the text,
+// then show **bold** as bold, "- " or "* " list lines as "•" bullets, and drop "#" heading marks.
+export function ownerHtml(s) {
+  return escapeHtml(s)
+    .replace(/^[ \t]*[-*][ \t]+/gm, "• ")
+    .replace(/^#{1,6}[ \t]+/gm, "")
+    .replace(/\*\*(?=\S)([^*\n]+?)\*\*/g, "<b>$1</b>");
+}
+
 const dayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
 const timeFmt = new Intl.DateTimeFormat("en-US", { timeZone: TIME_ZONE, hour: "numeric", minute: "2-digit", hour12: true });
 const longDayFmt = new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, weekday: "short", day: "numeric", month: "short", year: "numeric" });

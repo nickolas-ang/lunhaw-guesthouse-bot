@@ -31,9 +31,11 @@ export function mockClaude(body) {
     return textAnswer(`[${lang}] ${text}`);
   }
   if (system.startsWith("You help the owner")) {
+    if (/BOLDTEST/.test(text)) return textAnswer("Here's my check:\n- **Price:** ₱3,200 matches the info sheet.\n* **Cake:** not in the sheet <yet>.");
     const records = (system.split("CHAT RECORDS")[1] || "").trim();
     const chats = (records.match(/^Chat #/gm) || []).length;
-    return textAnswer(`Mock answer to "${text}". I can see ${chats} chat(s) in the records.`);
+    const sheet = /INFO SHEET[\s\S]*Pool View Double/.test(system) ? " and the info sheet" : "";
+    return textAnswer(`Mock answer to "${text}". I can see ${chats} chat(s) in the records${sheet}.`);
   }
 
   const korean = /[\uac00-\ud7a3]/.test(lastLine);

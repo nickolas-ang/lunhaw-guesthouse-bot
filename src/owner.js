@@ -1,10 +1,11 @@
 // The owner's side, on Telegram: alerts, replies to guests, confirm/decline, questions, summaries,
 // and the email list (hot-lead alerts, personal emails, /leads).
-import { getInn, escapeHtml, manilaTime, manilaLongDay, manilaMidnight, shortDate } from "./util.js";
+import { getInn, escapeHtml, ownerHtml, manilaTime, manilaLongDay, manilaMidnight, shortDate } from "./util.js";
 import { tg, sendMessage, buttons } from "./telegram.js";
 import { translateForGuest, answerOwner } from "./claude.js";
 import { estimateStay, peso } from "./rates.js";
 import { LINKS, STEP_COUNT } from "./email/sequence.js";
+import KNOWLEDGE from "./knowledge.md";
 
 const DAY = 86400000;
 const PRIVATE = "This is a private bot for the Lunhaw Garden team.";
@@ -34,7 +35,7 @@ export const HELP = [
   "• Alerts arrive here when a guest books, asks for a person, complains, or asks something the sheet doesn't cover.",
   "• Tap <b>Reply</b> under an alert (or reply to it) and type your answer. I translate it into the guest's language.",
   "• Tap <b>Confirm</b> or <b>Decline</b> on a booking request to tell the guest.",
-  "• Ask me anything, like “What did guests ask today?” or “Who wanted airport pickup?”",
+  "• Ask me anything about your chats or your info sheet, like “What did guests ask today?” or “Who wanted airport pickup?”",
   "• /summary shows today so far. A daily summary arrives at 9 pm.",
   "• 🔥 Hot-lead alerts arrive when an email reader taps the offer or clicks 3 links. Tap <b>Email them</b> to send a personal note.",
   "• /leads shows your email sign-ups.",
@@ -125,6 +126,7 @@ export async function sendAlert(env, fin, result, errorText) {
 }
 
 async function replyToGuest(env, inn, chatId, conv, textEn, prefix) {
+  await inn.setReplyTarget(null);
   let text = textEn;
   let note = "";
   if (!isEnglish(conv.language)) {
@@ -167,6 +169,7 @@ async function onCallback(env, inn, owner, cq) {
   }
   const [action, code] = String(cq.data || "").split(":");
   if (action === "e") return promptLeadEmail(env, inn, chatId, cq, code);
+  if (action === "s" || action === "q") return onDraftChoice(env, inn, owner, chatId, cq, action, code);
   const conv = await inn.conversationByCode(code);
   if (!conv) {
     await tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "I can't find that chat any more." });
@@ -179,6 +182,7 @@ async function onCallback(env, inn, owner, cq) {
       reply_markup: { force_reply: true, input_field_placeholder: `Reply to ${conv.guestName || "the guest"}` },
     });
     if (res.ok) await inn.linkTelegramMessage({ messageId: res.result.message_id, convId: conv.id, kind: "prompt" });
+    await inn.setReplyTarget({ kind: "guest", id: conv.id });
     return;
   }
   if (action === "c" || action === "d") {
@@ -243,6 +247,7 @@ async function promptLeadEmail(env, inn, chatId, cq, ref) {
     { reply_markup: { force_reply: true, input_field_placeholder: `Email to ${lead.name || "the guest"}` } },
   );
   if (res.ok) await inn.linkTelegramMessage({ messageId: res.result.message_id, convId: `lead:${lead.ref}`, kind: "email" });
+  await inn.setReplyTarget({ kind: "email", id: lead.ref });
 }
 
 // Why someone on the list can't get a personal email.
@@ -267,6 +272,7 @@ const NOTE_ERRORS = {
 };
 
 async function emailLead(env, inn, chatId, ref, text, owner, messageId) {
+  await inn.setReplyTarget(null);
   const out = await inn.ownerNote({ ref, text, ownerName: owner.name || "", messageId });
   if (out.ok) {
     return sendMessage(env, chatId, `✅ Emailed ${escapeHtml(out.name || out.email)} (${escapeHtml(out.email)}):\n<i>${escapeHtml(text)}</i>`);
@@ -309,14 +315,11 @@ async function askAnything(env, inn, chatId, question) {
     return;
   }
   await tg(env, "sendChatAction", { chat_id: chatId, action: "typing" });
+  // The helper also reads the info sheet, so it can answer even before any guest has chatted.
   const records = await inn.records({ since: Date.now() - 7 * DAY, maxChars: 40000 });
-  if (!records) {
-    await sendMessage(env, chatId, "No guest chats in the last 7 days yet.");
-    return;
-  }
   try {
-    const answer = await answerOwner(env, question, records);
-    await sendMessage(env, chatId, escapeHtml(answer || "I couldn't find an answer in the chats."));
+    const answer = await answerOwner(env, question, records, KNOWLEDGE);
+    await sendMessage(env, chatId, ownerHtml(answer || "I couldn't find an answer in the chats."));
   } catch (err) {
     console.error("owner question failed", err.message);
     await sendMessage(env, chatId, `Sorry, I couldn't answer that right now. (${escapeHtml(err.message.slice(0, 200))})`);
@@ -375,7 +378,55 @@ export async function handleTelegramUpdate(env, update) {
   if (/^\/summary\b/.test(text)) return sendSummary(env, "today");
   if (/^\/leads\b/.test(text)) return sendLeads(env, inn, chatId);
   if (/^\/help\b/.test(text)) return sendMessage(env, chatId, HELP);
+  // The owner tapped Reply (or Email them), but their Telegram app didn't attach this message as a reply.
+  const target = await inn.replyTarget();
+  if (target) return confirmDraft(env, inn, chatId, target, text, msg.message_id);
   return askAnything(env, inn, chatId, text);
+}
+
+// Ask before sending: the message is probably for the guest the owner just tapped Reply on,
+// but it might be a question for me instead.
+async function confirmDraft(env, inn, chatId, target, text, messageId) {
+  let title;
+  let sendLabel;
+  if (target.kind === "email") {
+    const lead = await inn.leadByRef(target.id);
+    if (!lead) return askAnything(env, inn, chatId, text);
+    const who = lead.name || lead.email;
+    title = `Email this to <b>${escapeHtml(who)}</b>?`;
+    sendLabel = `✉️ Email ${who}`;
+  } else {
+    const conv = await inn.conversationById(target.id);
+    if (!conv) return askAnything(env, inn, chatId, text);
+    const translateNote = isEnglish(conv.language) ? "" : ` I'll translate it into ${escapeHtml(conv.language)}.`;
+    title = `Send this to <b>${escapeHtml(guestLabel(conv))}</b>?${translateNote}`;
+    sendLabel = `✅ Send to ${conv.guestName || "the guest"}`;
+  }
+  const nonce = await inn.saveReplyDraft({ kind: target.kind, id: target.id, text, messageId });
+  const preview = text.length > 700 ? text.slice(0, 700) + "…" : text;
+  await sendMessage(env, chatId, `${title}\n<i>${escapeHtml(preview)}</i>`, buttons([[
+    { text: sendLabel.slice(0, 40), callback_data: `s:${nonce}` },
+    { text: "No, it's a question", callback_data: `q:${nonce}` },
+  ]]));
+}
+
+async function onDraftChoice(env, inn, owner, chatId, cq, action, nonce) {
+  const draft = await inn.takeReplyDraft(nonce);
+  if (!draft) {
+    await tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "This draft has expired. Tap Reply on the alert and send it again." });
+    return;
+  }
+  await tg(env, "answerCallbackQuery", { callback_query_id: cq.id });
+  // Take the buttons off, so the same draft can't be sent twice.
+  await tg(env, "editMessageReplyMarkup", { chat_id: chatId, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } });
+  if (action === "q") {
+    await inn.setReplyTarget(null);
+    return askAnything(env, inn, chatId, draft.text);
+  }
+  if (draft.kind === "email") return emailLead(env, inn, chatId, draft.id, draft.text, owner, draft.messageId);
+  const conv = await inn.conversationById(draft.id);
+  if (!conv) return sendMessage(env, chatId, "I can't find that chat any more, so nothing was sent.");
+  return replyToGuest(env, inn, chatId, conv, draft.text, "✅ Sent to");
 }
 
 function joinCounts(obj) {

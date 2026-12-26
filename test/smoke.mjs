@@ -137,11 +137,47 @@ check((await outbox()).slice(b4).some((e) => e.method === "sendMessage" && e.pay
 
 // 11. Owner asks a question, and /summary
 await tgUpdate(ownerMsg("What did guests ask today?"));
-check((await lastSent()).payload.text.includes("chat(s) in the records"), "owner can ask questions about the chats");
+check((await lastSent()).payload.text.includes("chat(s) in the records and the info sheet"), "owner can ask questions about the chats and the info sheet");
 await tgUpdate(ownerMsg("/summary"));
 const sum = (await lastSent()).payload.text;
 check(sum.includes("TODAY SO FAR") && sum.includes("Booking requests:</b> 1 (1 confirmed)") && sum.includes("birthday cake"), "summary has bookings and unanswered questions", sum);
 check(/Chats:<\/b> \d+ \(/.test(sum) && sum.includes("Korean"), "summary counts chats by language", sum);
+
+// 11b. The helper's Markdown shows as Telegram formatting, not as stars
+await tgUpdate(ownerMsg("BOLDTEST is this reply OK?"));
+const boldMsg = (await lastSent()).payload.text;
+check(boldMsg.includes("• <b>Price:</b> ₱3,200") && boldMsg.includes("• <b>Cake:</b>") && !boldMsg.includes("**"), "the helper's **bold** and - lists show as bold and • bullets", boldMsg);
+check(boldMsg.includes("&lt;yet&gt;"), "the helper's text is still escaped", boldMsg);
+
+// 11c. The owner taps Reply, but Telegram doesn't attach the next message as a reply -> ask before sending
+await tgUpdate({ callback_query: { id: "cb-r2", data: "r:" + code, message: { message_id: alert.messageId, chat: { id: OWNER } } } });
+await tgUpdate(ownerMsg("Hi Ji-woo! Your room is ready."));
+let ask = await lastSent();
+check(ask.payload.text.includes("Send this to <b>Ji-woo") && ask.payload.text.includes("Your room is ready"), "an unattached message after Reply asks “Send this to Ji-woo?”", ask.payload);
+const [sendData, questionData] = ask.payload.reply_markup.inline_keyboard[0].map((b) => b.callback_data);
+check(sendData.startsWith("s:") && questionData.startsWith("q:"), "with Send and “No, it's a question” buttons");
+await tgUpdate({ callback_query: { id: "cb-s1", data: sendData, message: { message_id: ask.messageId, chat: { id: OWNER } } } });
+check((await lastSent()).payload.text.includes("Sent to Ji-woo"), "Send delivers it");
+const cleared = (await outbox()).filter((e) => e.method === "editMessageReplyMarkup").pop();
+check(cleared && cleared.payload.message_id === ask.messageId && cleared.payload.reply_markup.inline_keyboard.length === 0, "the Send buttons are taken off", cleared);
+up = await (await fetch(`${BASE}/api/updates?session=${g1}&after=0`)).json();
+check(up.messages.some((m) => m.role === "staff" && m.text.includes("Your room is ready")), "the guest sees the sent message", up);
+await tgUpdate({ callback_query: { id: "cb-s2", data: sendData, message: { message_id: ask.messageId, chat: { id: OWNER } } } });
+check((await outbox()).filter((e) => e.method === "answerCallbackQuery").pop().payload.text.includes("expired"), "the same draft can't be sent twice");
+await tgUpdate(ownerMsg("Who asked about breakfast?"));
+check((await lastSent()).payload.text.includes("Mock answer"), "after sending, the next message goes to the helper again");
+// ...and "No, it's a question" sends nothing to the guest
+await tgUpdate({ callback_query: { id: "cb-r3", data: "r:" + code, message: { message_id: alert.messageId, chat: { id: OWNER } } } });
+await tgUpdate(ownerMsg("Who wanted airport pickup?"));
+ask = await lastSent();
+const staffBefore = up.messages.filter((m) => m.role === "staff").length;
+await tgUpdate({ callback_query: { id: "cb-q1", data: ask.payload.reply_markup.inline_keyboard[0][1].callback_data, message: { message_id: ask.messageId, chat: { id: OWNER } } } });
+const qAnswer = (await lastSent()).payload.text;
+check(qAnswer.includes("Mock answer to &quot;Who wanted airport pickup?&quot;"), "“No, it's a question” answers it as a question", qAnswer);
+up = await (await fetch(`${BASE}/api/updates?session=${g1}&after=0`)).json();
+check(up.messages.filter((m) => m.role === "staff").length === staffBefore, "…and sends nothing to the guest", up);
+await tgUpdate(ownerMsg("And who asked about breakfast?"));
+check((await lastSent()).payload.text.includes("Mock answer"), "after “No”, messages go to the helper again");
 
 // 12. Daily summary via the cron trigger
 const b5 = (await outbox()).length;
@@ -269,6 +305,14 @@ check((await lastSent()).payload.text.includes("Emailed Ji-woo"), "the owner see
 n0 = (await emails()).length;
 await tgUpdate(ownerMsg("Replying straight to the alert works too.", { reply_to_message: { message_id: hot.messageId } }));
 check((await emails()).slice(n0).length === 1, "replying to the hot-lead alert itself also sends an email");
+// Email them, but the app doesn't attach the note as a reply -> ask first, then Send emails it
+await tgUpdate({ callback_query: { id: "cb-e2", data: eButton.callback_data, message: { message_id: hot.messageId, chat: { id: OWNER } } } });
+await tgUpdate(ownerMsg("See you in Bohol soon!"));
+const eAsk = await lastSent();
+check(eAsk.payload.text.includes("Email this to <b>Ji-woo</b>?") && eAsk.payload.reply_markup.inline_keyboard[0][0].callback_data.startsWith("s:"), "an unattached note after Email them asks first", eAsk.payload);
+n0 = (await emails()).length;
+await tgUpdate({ callback_query: { id: "cb-es", data: eAsk.payload.reply_markup.inline_keyboard[0][0].callback_data, message: { message_id: eAsk.messageId, chat: { id: OWNER } } } });
+check((await emails()).slice(n0).some((m) => m.to === A && m.text.includes("See you in Bohol soon")), "…and Send emails it");
 
 // 20. Bo: real timing, then one-click unsubscribe
 const B = "bo@example.com";

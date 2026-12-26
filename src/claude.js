@@ -122,11 +122,16 @@ export async function translateForGuest(env, text, language) {
   return out || text;
 }
 
-export async function answerOwner(env, question, records) {
+export async function answerOwner(env, question, records, knowledge) {
   const data = await callClaude(env, {
     model: env.MODEL || "claude-haiku-5-5",
     max_tokens: 2500, // room for thinking plus the answer
-    system: OWNER_RULES + "\n\nCHAT RECORDS (newest first)\n\n" + (records || "(no chats yet)"),
+    system: [
+      { type: "text", text: OWNER_RULES },
+      // The rules and the info sheet stay the same between questions, so the API can cache them.
+      { type: "text", text: "INFO SHEET (what Lunhaw Garden offers)\n\n" + (knowledge || "(not available)"), cache_control: { type: "ephemeral" } },
+      { type: "text", text: "CHAT RECORDS from the last 7 days (newest first)\n\n" + (records || "(no guest chats in the last 7 days)") },
+    ],
     messages: [{ role: "user", content: question }],
   });
   return (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim();

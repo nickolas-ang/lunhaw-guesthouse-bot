@@ -3,7 +3,7 @@
 An AI guest assistant and an automated email follow-up for a **made-up** guesthouse on Panglao Island, Philippines.
 
 - **Guests** chat on a web page in any language. The assistant answers only from the guesthouse's info sheet and takes booking requests.
-- **The owner** uses Telegram. They get an alert for bookings, guests asking for a person, complaints, emergencies and questions the sheet can't answer. They tap **Reply**, **Confirm** or **Decline**, and their English reply reaches the guest in the guest's language. They can ask "What did guests ask today?" at any time, and a summary arrives every evening at 9 pm (Philippine time).
+- **The owner** uses Telegram. They get an alert for bookings, guests asking for a person, complaints, emergencies and questions the sheet can't answer. They tap **Reply**, **Confirm** or **Decline**, and their English reply reaches the guest in the guest's language. If their Telegram app doesn't attach a message as a reply, the bot asks "Send this to Ji-woo?" before sending anything. They can ask about their chats or the info sheet at any time ("What did guests ask today?", or "Is this reply OK?"), and a summary arrives every evening at 9 pm (Philippine time).
 - **Email follow-up:** visitors sign up for a free guide ("3 easy days in Bohol") and get 6 emails over 6 months, sent through **Resend**. Clicks are tracked, hot leads ping the owner on Telegram, bookings stop the emails, and a dashboard shows everything.
 
 It runs on **Cloudflare Workers (free plan)**, uses **Claude Haiku** through the Claude API (prepaid credits), and sends email with **Resend** (free plan).
@@ -25,7 +25,7 @@ It runs on **Cloudflare Workers (free plan)**, uses **Claude Haiku** through the
 | `src/email/routes.js` | Sign-up, confirm, unsubscribe, "keep me posted", tracked links, Resend webhook. |
 | `src/email/dashboard.js` | The owner's email dashboard at `/admin`. |
 | `public/` | The guest pages: chat (`/`), guide sign-up (`/guide`) and the guide itself (`/bohol-3-days`). |
-| `test/smoke.mjs` | End-to-end test with fake AI, fake Telegram and fake Resend (90 checks). |
+| `test/smoke.mjs` | End-to-end test with fake AI, fake Telegram and fake Resend (104 checks). |
 | `test/schedule.test.mjs` | Checks the email timing, templates and webhook signatures (59 checks). |
 | `test/render-emails.mjs` | Saves every email as HTML in `shots/emails/` to look at in a browser. |
 

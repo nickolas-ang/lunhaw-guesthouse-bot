@@ -22,6 +22,7 @@ const PENDING_TTL = 7 * DAY; // unconfirmed sign-ups are deleted after a week
 const BATCH = 25; // emails per alarm run
 const LEASE = 10 * 60000; // a contact is held this long while its email is being sent
 const RETRY_DELAYS = [5 * 60000, 30 * 60000, 2 * HOUR, 6 * HOUR];
+const REPLY_WINDOW = 15 * 60000; // after tapping Reply, the owner's next message is for that guest for this long
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class Inn extends DurableObject {
@@ -373,6 +374,32 @@ export class Inn extends DurableObject {
 
   findTelegramLink(messageId) {
     return this.first("SELECT conv_id, kind FROM tg_links WHERE message_id = ?", messageId);
+  }
+
+  // After the owner taps Reply or "Email them", remember who they're answering, in case their
+  // Telegram app doesn't attach the next message as a reply. kind: "guest" (id = chat id) or "email" (id = lead ref).
+  setReplyTarget(target) {
+    this.setSetting("reply_target", target ? JSON.stringify({ kind: target.kind, id: target.id, until: Date.now() + REPLY_WINDOW }) : null);
+    if (!target) this.setSetting("reply_draft", null);
+  }
+
+  replyTarget() {
+    const t = JSON.parse(this.getSetting("reply_target") || "null");
+    return t && t.until > Date.now() ? t : null;
+  }
+
+  // A message the owner typed while a reply target was set. It waits for "Send" or "No, it's a question".
+  saveReplyDraft({ kind, id, text, messageId }) {
+    const nonce = randomCode(8, "abcdefghijkmnpqrstuvwxyz23456789");
+    this.setSetting("reply_draft", JSON.stringify({ kind, id, text, messageId, nonce, until: Date.now() + REPLY_WINDOW }));
+    return nonce;
+  }
+
+  takeReplyDraft(nonce) {
+    const d = JSON.parse(this.getSetting("reply_draft") || "null");
+    if (!d || d.nonce !== nonce || d.until < Date.now()) return null;
+    this.setSetting("reply_draft", null);
+    return d;
   }
 
   conversationById(id) {
