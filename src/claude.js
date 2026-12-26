@@ -110,15 +110,24 @@ export async function guestTurn(env, { history, knowledge, now }) {
   };
 }
 
+// Chinese characters in a translation into Korean, Thai, Spanish… mean the model slipped into another language.
+const HAN = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
+const USES_HAN = /chinese|mandarin|cantonese|japanese/i;
+
 export async function translateForGuest(env, text, language) {
   if (!language || /^english$/i.test(language)) return text;
-  const data = await callClaude(env, {
-    model: env.MODEL || "claude-haiku-5-5",
-    max_tokens: 2000, // Haiku 5.5 may think first, and thinking counts toward max_tokens
-    system: TRANSLATE_RULES(language),
-    messages: [{ role: "user", content: text }],
-  });
-  const out = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim();
+  const hanAllowed = USES_HAN.test(language) || HAN.test(text);
+  let out = "";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const data = await callClaude(env, {
+      model: env.MODEL || "claude-haiku-5-5",
+      max_tokens: 2000, // Haiku 5.5 may think first, and thinking counts toward max_tokens
+      system: TRANSLATE_RULES(language) + (attempt ? ` Your last try had Chinese characters in it. Use only ${language}.` : ""),
+      messages: [{ role: "user", content: text }],
+    });
+    out = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim();
+    if (!out || hanAllowed || !HAN.test(out)) break; // otherwise try once more
+  }
   return out || text;
 }
 

@@ -118,6 +118,10 @@ const code2 = alert2.payload.reply_markup.inline_keyboard[0][0].callback_data.sp
 await tgUpdate(ownerMsg(`#${code2} Hello! How can I help?`));
 up = await (await fetch(`${BASE}/api/updates?session=${g2}&after=0`)).json();
 check(up.messages.some((m) => m.text.startsWith("[Korean]")), "owner reply is translated into Korean", up);
+await tgUpdate(ownerMsg(`#${code2} HANTEST Please send your flight number.`));
+up = await (await fetch(`${BASE}/api/updates?session=${g2}&after=0`)).json();
+const hanReply = up.messages.filter((m) => m.role === "staff").pop();
+check(hanReply && hanReply.text.includes("HANTEST") && !/[\u4e00-\u9fff]/.test(hanReply.text), "a Korean translation with Chinese characters is retried", hanReply);
 
 // 9. Unanswered question -> alert, and no repeat alert within 10 minutes
 const g3 = session();

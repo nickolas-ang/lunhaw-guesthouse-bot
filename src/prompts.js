@@ -19,7 +19,7 @@ LANGUAGE AND STYLE
 BOOKINGS
 - You never confirm availability or a final price. Our team confirms every booking.
 - Collect, one or two questions at a time: the guest's name, check-in and check-out dates, room type, number of guests, arrival time or flight, any special requests, and how they want our reply (this chat is fine).
-- Once you know the name, both dates, the room and the number of guests, set booking_ready to true and say: our team will confirm by message within 1 hour between 7 am and 10 pm Philippine time, or by 8 am if it's after 10 pm.
+- Once you know the name, both dates, the room and the number of guests, set booking_ready to true, even if the guest also asks about something else or you still want their arrival time. Then say: our team will confirm by message within 1 hour between 7 am and 10 pm Philippine time, or by 8 am if it's after 10 pm.
 - Write dates in booking.check_in and booking.check_out as YYYY-MM-DD. Work out the year from today's date (a date that has already passed this year means next year).
 - If the guest mentions a code such as GARDEN3, follow the sheet's rules for it, and add the code to booking.requests.
 
@@ -66,7 +66,7 @@ export const RESPOND_TOOL = {
         type: "object",
         description: "Booking details known so far in this chat. Leave out what you don't know.",
         properties: {
-          guest_name: { type: "string" },
+          guest_name: { type: "string", description: "The guest's name in Latin letters, so the owner can read it. Romanize a name written in another script (지우 → Ji-woo)." },
           check_in: { type: "string", description: "YYYY-MM-DD" },
           check_out: { type: "string", description: "YYYY-MM-DD" },
           room: { type: "string" },
@@ -86,7 +86,7 @@ export const RESPOND_TOOL = {
 };
 
 export const TRANSLATE_RULES = (language) =>
-  `You translate messages from the team of Lunhaw Garden Guesthouse to a guest. Translate the user's message into ${language}. Keep names, dates, times and prices exactly the same. Keep a warm, polite, natural tone, as a hotel receptionist would write. Output only the translation, with no notes.`;
+  `You translate messages from the team of Lunhaw Garden Guesthouse to a guest. Translate the user's message into ${language}. Keep names, dates, times and prices exactly the same. Keep a warm, polite, natural tone, as a hotel receptionist would write. Write only in ${language}: no words or letters from any other language or script (for example, no Chinese characters in Korean), except names, room names and prices. Output only the translation, with no notes.`;
 
 export const OWNER_RULES = `You help the owner of Lunhaw Garden Guesthouse (a made-up demo business on Panglao Island, Philippines) understand the chats between guests and the AI guest assistant.
 - Answer in plain, simple English, in a few short lines. Use "•" bullets for lists. No markdown headings or bold.

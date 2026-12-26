@@ -28,6 +28,8 @@ export function mockClaude(body) {
 
   if (system.startsWith("You translate")) {
     const lang = (system.match(/into ([A-Za-z]+)\./) || [])[1] || "?";
+    // Like the slip seen live: a Chinese word inside a Korean translation, fixed on the second try.
+    if (/HANTEST/.test(text) && !/last try had Chinese/.test(system)) return textAnswer(`[${lang}] 항공편 编号 ${text}`);
     return textAnswer(`[${lang}] ${text}`);
   }
   if (system.startsWith("You help the owner")) {

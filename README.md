@@ -25,7 +25,7 @@ It runs on **Cloudflare Workers (free plan)**, uses **Claude Haiku** through the
 | `src/email/routes.js` | Sign-up, confirm, unsubscribe, "keep me posted", tracked links, Resend webhook. |
 | `src/email/dashboard.js` | The owner's email dashboard at `/admin`. |
 | `public/` | The guest pages: chat (`/`), guide sign-up (`/guide`) and the guide itself (`/bohol-3-days`). |
-| `test/smoke.mjs` | End-to-end test with fake AI, fake Telegram and fake Resend (104 checks). |
+| `test/smoke.mjs` | End-to-end test with fake AI, fake Telegram and fake Resend (105 checks). |
 | `test/schedule.test.mjs` | Checks the email timing, templates and webhook signatures (59 checks). |
 | `test/render-emails.mjs` | Saves every email as HTML in `shots/emails/` to look at in a browser. |
 
